@@ -17,6 +17,7 @@ M_LAT = 110540.0
 M_LON = 111320.0 * math.cos(math.radians(LAT0))
 SPECIAL_LL = (20.87880, -76.24396)  # edificio con forma y color propios (foto del usuario)
 HOUSE_LL = (20.87854, -76.24390)    # casa de 2 plantas con porche, balcones y tinacos (foto del usuario)
+HOUSE2_LL = (20.87852, -76.24401)   # casa blanca/menta con rejas blancas, balaustrada y tanque azul (foto del usuario)
 START_LL = (20.87863, -76.24403)   # (lat, lon) donde aparece el jugador
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "app", "src", "main", "assets")
@@ -173,7 +174,8 @@ def main():
         flat_ring = [c for p in ring for c in p]
         special = pip(flat_ring, (SPECIAL_LL[1] - LON0) * M_LON, -(SPECIAL_LL[0] - LAT0) * M_LAT)
         house = pip(flat_ring, (HOUSE_LL[1] - LON0) * M_LON, -(HOUSE_LL[0] - LAT0) * M_LAT)
-        mesh.col = CREAM if special else (HOUSE_WALL if house else (1.0, 1.0, 1.0))
+        house2 = pip(flat_ring, (HOUSE2_LL[1] - LON0) * M_LON, -(HOUSE2_LL[0] - LAT0) * M_LAT)
+        mesh.col = CREAM if special else (HOUSE_WALL if house else ((0.95, 0.94, 0.90) if house2 else (1.0, 1.0, 1.0)))
         edges = []
         for k in range(len(ring)):
             a, b = ring[k], ring[(k + 1) % len(ring)]
@@ -188,6 +190,8 @@ def main():
             special_building(mesh, ring, h, FH)
         elif house:
             special_house(mesh, ring, h)
+        elif house2:
+            special_house2(mesh, ring, h)
         elif lv >= 2:
             for a, b, L, nx, nz in edges:                       # cornisas entre plantas y borde del techo
                 for f in range(1, lv + 1):
@@ -387,6 +391,83 @@ def special_house(m, ring, h):
         m.col = GRAYD
         box(m, px, pz, 1.0, 0.0, 0.55, 0.55, h, h + 0.55)
         cyl(m, px, pz, 0.7, h + 0.55, h + 1.7, TANK)
+
+MINT = (0.80, 0.90, 0.86); OCHRE = (0.82, 0.66, 0.32); CONC2 = (0.70, 0.68, 0.63); BLUEG = (0.33, 0.52, 0.58)
+ROOF2 = (0.60, 0.58, 0.54); BLUE = (0.12, 0.34, 0.86); WHITEW = (0.95, 0.94, 0.90); BLOCK = (0.55, 0.54, 0.51)
+
+def house_frames(ring):
+    """Esquina noroeste p0, marco del frente (cara norte, a hacia el este) y del costado (cara oeste, a hacia el sur)."""
+    n = len(ring)
+    cx = sum(p[0] for p in ring) / n; cz = sum(p[1] for p in ring) / n
+    p0 = min(ring, key=lambda q: q[0] + q[1])
+    others = [q for q in ring if q is not p0]
+    nst = max((q for q in others if abs(q[1] - p0[1]) < 2.0), key=lambda q: math.hypot(q[0] - p0[0], q[1] - p0[1]))
+    wst = max((q for q in others if abs(q[0] - p0[0]) < 6.0 and q[1] - p0[1] > 5.0), key=lambda q: q[1])
+    Ln = math.hypot(nst[0] - p0[0], nst[1] - p0[1]); un = ((nst[0] - p0[0]) / Ln, (nst[1] - p0[1]) / Ln)
+    nn = (-un[1], un[0])
+    if nn[0] * (p0[0] - cx) + nn[1] * (p0[1] - cz) < 0: nn = (un[1], -un[0])
+    Lw = math.hypot(wst[0] - p0[0], wst[1] - p0[1]); uw = ((wst[0] - p0[0]) / Lw, (wst[1] - p0[1]) / Lw)
+    nw = (-uw[1], uw[0])
+    if nw[0] * (p0[0] - cx) + nw[1] * (p0[1] - cz) < 0: nw = (uw[1], -uw[0])
+    return Fr(p0, un, nn), Ln, Fr(p0, uw, nw), Lw
+
+def grille(m, f, a0, a1, y0, y1, d, back):
+    vq(m, f, a0, a1, d, y0, y1, back)
+    a = a0 + 0.1
+    while a < a1 - 0.05:
+        vq(m, f, a, a + 0.035, d + 0.03, y0, y1, WHITE); a += 0.22
+    y = y0 + 0.2
+    while y < y1 - 0.05:
+        vq(m, f, a0, a1, d + 0.04, y, y + 0.035, WHITE); y += 0.32
+    vq(m, f, a0, a1, d + 0.05, y0, y0 + 0.04, WHITE); vq(m, f, a0, a1, d + 0.05, y1 - 0.04, y1, WHITE)
+
+def celosia(m, f, a0, a1, y0, y1, d=0.07):
+    vq(m, f, a0, a1, d, y0, y1, (0.92, 0.92, 0.88))
+    cs = 0.22; nx = max(1, int((a1 - a0) / cs)); ny = max(1, int((y1 - y0) / cs))
+    for i in range(nx):
+        for j in range(ny):
+            if (i + j) % 2 == 0:
+                vq(m, f, a0 + i * (a1 - a0) / nx + 0.04, a0 + (i + 1) * (a1 - a0) / nx - 0.04,
+                   d + 0.01, y0 + j * (y1 - y0) / ny + 0.04, y0 + (j + 1) * (y1 - y0) / ny - 0.04, (0.55, 0.55, 0.52))
+
+def special_house2(m, ring, h):
+    """Casa de 2 plantas (foto 2). FRENTE = cara norte: planta baja menta con base ocre, dos rejas blancas con columna
+    central, losa de concreto con balaustrada, planta alta blanca con dos balcones enrejados y ventana de persianas.
+    COSTADO = cara oeste: celosías blancas. Techo de concreto con tanque azul en la esquina noroeste."""
+    FH = 3.0
+    m.col = ROOF2; m.flat(ring, h + 0.05, 1.0)
+    fn, Ln, fw, Lw = house_frames(ring)
+    D = 0.05
+    # ---- FRENTE (norte): a crece hacia el este ----
+    vq(m, fn, 0, Ln, D, 0.0, 3.0, MINT)
+    vq(m, fn, 0, Ln, D + 0.01, 0.0, 1.0, OCHRE)
+    sq(m, fn, 0, Ln, 0, 1.1, 0, 0.12, GRAYC)                           # piso del portal
+    sq(m, fn, 0, Ln, 0, 1.1, FH - 0.25, FH, CONC2)                     # losa entre plantas (techo del portal)
+    sq(m, fn, 0, Ln, 0, 0.7, h - 0.05, h + 0.22, CONC2)                # losa del techo con vuelo
+    grille(m, fn, 0.35, 2.35, 0.2, 2.7, 0.6, DOORC); grille(m, fn, 2.75, 4.75, 0.2, 2.7, 0.6, DOORC)   # rejas planta baja
+    sq(m, fn, 2.35, 2.75, 0.5, 0.9, 0, FH - 0.25, MINT)                # columna central
+    sq(m, fn, 2.35, 2.75, 0.5, 0.9, 0, 1.0, OCHRE)
+    louver(m, fn, 5.3, 6.3, 0.9, 2.4, 0.09)                            # ventana de persianas (izquierda)
+    # planta alta: rejas de balcón sobre balaustrada
+    for a0, a1 in ((0.25, 2.3), (2.8, 4.85)):
+        vq(m, fn, a0, a1, 1.1, FH, FH + 0.9, WHITE)                    # balaustrada
+        vq(m, fn, a0, a1, 1.1, FH + 0.9, FH + 1.0, CONC2)
+        grille(m, fn, a0, a1, FH + 0.95, h - 0.1, 0.08, BLUEG)
+    vq(m, fn, 2.3, 2.8, 1.1, FH, FH + 1.0, OCHRE)                      # pilastra mostaza entre balaustradas
+    sideq(m, fn, 0.25, 0, 1.1, FH, FH + 1.0, -1, WHITE)
+    louver(m, fn, 5.3, 6.3, FH + 0.9, FH + 2.4, 0.09)                  # ventana de persianas alta
+    # ---- COSTADO (oeste) ----
+    vq(m, fw, 0, Lw, D, 0.0, 3.0, MINT)
+    vq(m, fw, 0, Lw, D + 0.01, 0.0, 1.0, OCHRE)
+    celosia(m, fw, 0.6, 1.0, FH + 0.5, FH + 2.5)                       # celosía angosta (planta alta)
+    celosia(m, fw, 1.5, 2.6, 0.5, FH + 2.6)                            # celosía alta de dos plantas
+    # ---- techo: tanque azul sobre pedestal de bloques (noroeste) y bloques grises (centro) ----
+    px, _, pz = fw.p(1.3, -1.6, 0)
+    m.col = BLOCK; box(m, px, pz, 1.0, 0.0, 1.1, 0.55, h, h + 0.7)
+    cyl(m, px, pz, 0.95, h + 0.7, h + 2.3, BLUE, 14)
+    for a in (4.0, 4.9):
+        qx, _, qz = fn.p(a, -2.6, 0)
+        cyl(m, qx, qz, 0.45, h, h + 1.3, BLOCK, 8)
 
 def pip(flat, x, z):
     c = False; n = len(flat) // 2; j = n - 1
