@@ -4,6 +4,7 @@ import android.content.Context
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
@@ -15,6 +16,10 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     private var aPos = 0; private var aNor = 0; private var aSh = 0; private var aCol = 0
     private var uMvp = 0; private var uEye = 0
     private val proj = FloatArray(16)
+    private val proj2 = FloatArray(16)
+    private val mv2 = FloatArray(16)
+    private val mvp2 = FloatArray(16)
+    private val dyn = VertBuf(6000)
     private val view = FloatArray(16)
     private val mvp = FloatArray(16)
     private var vbo = IntArray(0)
@@ -62,6 +67,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         uMvp = GLES20.glGetUniformLocation(prog, "uMvp")
         uEye = GLES20.glGetUniformLocation(prog, "uEye")
         world = World(ctx)
+        Sfx.init(ctx)
         val n = world.chunks.size
         vbo = IntArray(n); ibo = IntArray(n)
         GLES20.glGenBuffers(n, vbo, 0); GLES20.glGenBuffers(n, ibo, 0)
@@ -78,6 +84,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         GLES20.glViewport(0, 0, w, h)
         Matrix.perspectiveM(proj, 0, 65f, w.toFloat() / h.toFloat(), 0.5f, 1200f)
+        Matrix.perspectiveM(proj2, 0, 55f, w.toFloat() / h.toFloat(), 0.02f, 10f)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -85,6 +92,7 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
         val dt = ((now - last) / 1e9f).coerceIn(0f, 0.1f)
         last = now
         Player.update(dt, world)
+        Gun.update(dt, world)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
         val ex = Player.x
@@ -109,5 +117,32 @@ class GameRenderer(private val ctx: Context) : GLSurfaceView.Renderer {
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo[i])
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, c.ni, GLES20.GL_UNSIGNED_SHORT, 0)
         }
+        // estelas e impactos (mundo)
+        Gun.buildEffects(dyn)
+        if (dyn.count > 0) drawArrays(dyn.fb, dyn.count)
+        // el AK (espacio de cámara; se borra la profundidad para que no se meta en las paredes)
+        GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        val bob = kotlin.math.sin(Gun.walkT) * 0.006f
+        val rc = Gun.recoil
+        Matrix.setIdentityM(mv2, 0)
+        Matrix.translateM(mv2, 0, 0.19f + bob, -0.19f + kotlin.math.abs(bob) * 0.5f + rc * 0.006f, -0.34f + rc * 0.045f)
+        Matrix.rotateM(mv2, 0, rc * 2.5f, 1f, 0f, 0f)
+        Matrix.multiplyMM(mvp2, 0, proj2, 0, mv2, 0)
+        GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp2, 0)
+        GLES20.glUniform3f(uEye, 0f, 0f, 0f)
+        drawArrays(Gun.model.fb, Gun.model.count)
+        if (Gun.flash > 0f) drawArrays(Gun.flashBuf.fb, Gun.flashBuf.count)
+    }
+
+    private fun drawArrays(buf: FloatBuffer, count: Int) {
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0)
+        GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aNor); GLES20.glEnableVertexAttribArray(aSh); GLES20.glEnableVertexAttribArray(aCol)
+        buf.position(0); GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, 40, buf)
+        buf.position(3); GLES20.glVertexAttribPointer(aNor, 3, GLES20.GL_FLOAT, false, 40, buf)
+        buf.position(6); GLES20.glVertexAttribPointer(aSh, 1, GLES20.GL_FLOAT, false, 40, buf)
+        buf.position(7); GLES20.glVertexAttribPointer(aCol, 3, GLES20.GL_FLOAT, false, 40, buf)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
+        buf.position(0)
     }
 }

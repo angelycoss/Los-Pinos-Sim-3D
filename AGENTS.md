@@ -26,7 +26,7 @@ Primera versión 0.0.1; cada edición publicada sube el último número (0.0.2, 
 Firma SENCILLA, decidida por el usuario (proyecto personal que no se comparte): todas las versiones se firman con la clave fija `app/debug.keystore` (contraseña `android`, alias `androiddebugkey`), que está en el repositorio. Así cada versión se instala encima de la anterior sin perder datos. Reglas: NO reemplazar ni regenerar `app/debug.keystore` (si cambia, no se podrá actualizar encima y habría que desinstalar). Esta clave es pública: cualquiera podría firmar una app que se instale como actualización de esta; no vale para publicar la app.
 
 ## Límite de archivos
-Ningún archivo del repositorio puede pasar de 24 MB (el workflow lo comprueba y falla si ocurre). Reutilizar recursos; comprimir o dividir lo grande. Tamaños actuales: `map.bin` ≈ 1,7 MB, `data/lp.gpkg` ≈ 0,8 MB.
+Ningún archivo del repositorio puede pasar de 24 MB (el workflow lo comprueba y falla si ocurre). Reutilizar recursos; comprimir o dividir lo grande. Tamaños actuales: `map.bin` ≈ 2,5 MB, `data/lp.gpkg` ≈ 0,8 MB.
 
 ## Reglas que no deben romperse
 - No cambiar el paquete ni `app/debug.keystore`. No quitar el límite de 24 MB.
@@ -36,8 +36,10 @@ Ningún archivo del repositorio puede pasar de 24 MB (el workflow lo comprueba y
 - Sin dependencias externas: APK pequeño.
 - El mapa NO trae altura del terreno: el suelo es plano (`Player.groundAt`). Si se consigue un modelo de elevación, hay que añadirlo en `build_map.py` y en `groundAt`.
 
-## Estado actual (0.0.7)
+## Estado actual (0.0.8)
 Edificio especial en 20.87880, -76.24396 (`SPECIAL_LL`, función `special_building` de `build_map.py`): color crema y forma de la foto del usuario (cara sur con 4 balcones centrales, escalera al este sobre el techo con alero, aleros, persianas blancas, plinto gris, alerones escalonados en la cara oeste; foto tomada desde la casa de 20.87849, -76.24400). Casa especial en 20.87854, -76.24390 (`HOUSE_LL`, función `special_house`): 2 plantas (frente al norte), planta baja naranja, planta alta crema, franjas grises, persianas, porche con columna, balcones con baranda oscura, celosía, techo oscuro y 3 tinacos (foto tomada desde el edificio de 20.87883, -76.24419). El FRENTE es la cara norte (20.87857, -76.24391: ventana, balcón grande con porche, columna, balcón estrecho); el COSTADO es la cara oeste (20.87851, -76.24394: zócalo gris, entrada a la escalera, muro calado, tinacos en el techo). Segunda casa especial en 20.87852, -76.24401 (`HOUSE2_LL`, función `special_house2`, foto tomada desde el 3.er piso del edificio de 20.87878, -76.24416): frente = cara norte (20.87856, -76.24402): planta baja menta con base ocre, dos rejas blancas con columna central, losa de concreto con balaustrada, planta alta blanca con dos balcones enrejados y ventana de persianas; costado oeste con celosías; techo de concreto con tanque azul sobre bloques. Son los únicos edificios con color; el resto es blanco. Vértice = 10 floats (x y z nx ny nz sombra r g b), stride 40 bytes en `World.kt`/`GameRenderer.kt`. Aparece en lat 20.87863, lon -76.24403 (`START_LL` en `tools/build_map.py`). Mapa en 3D de Holguín (168 edificios; 39 de 5 plantas con cornisas, balcones y caja de escalera, según la foto de referencia del usuario: bloques de hormigón de 5 pisos), niebla clara, caminar/correr, mirar, colisión con edificios. Todo blanco/gris claro, sin texturas. Alturas: 2,9 m por planta usando `building:levels` de OSM (2 plantas si no hay dato, 1 si es casa).
+
+- AK (`Gun.kt`): arma en primera persona, modelo blanco/gris sin texturas, disparo automático (~10/s) con munición infinita, botón FUEGO abajo a la derecha (mantener pulsado), fogonazo, estelas, nubes de impacto y sonido `sfx/shot.wav` (generado por `tools/make_sfx.py`). El disparo es instantáneo (rayo): choca con el suelo y los edificios (altura = último número de cada entrada de `footprints.json`). Aún no hay enemigos ni daño.
 
 ## Errores conocidos / límites
 - No hay árboles ni otros objetos: el mapa de OSM no trae árboles. Las imágenes de satélite que dio el usuario muestran árboles entre los bloques, tejados rojizos y una gran explanada de tierra/grava en el centro (pistas visuales para futuras versiones).
@@ -54,3 +56,4 @@ Edificio especial en 20.87880, -76.24396 (`SPECIAL_LL`, función `special_buildi
 - 0.0.5 — Casa de 20.87854, -76.24390 con la forma y los colores de la foto (porche, balcones, tinacos).
 - 0.0.6 — Corregido el frente de la casa de 20.87854, -76.24390: el frente es la cara norte y el costado la oeste (antes estaban al revés).
 - 0.0.7 — Segunda casa especial (20.87852, -76.24401) con rejas blancas, balaustrada y tanque azul.
+- 0.0.8 — AK en primera persona con disparo automático infinito (botón FUEGO), sonido, fogonazo, estelas e impactos; el rayo choca con edificios y suelo.

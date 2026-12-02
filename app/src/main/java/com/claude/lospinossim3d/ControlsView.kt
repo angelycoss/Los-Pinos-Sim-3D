@@ -15,18 +15,23 @@ class ControlsView(ctx: Context, private val versionText: String) : View(ctx) {
     private var joyId = -1; private var joyCx = 0f; private var joyCy = 0f; private var joyX = 0f; private var joyY = 0f
     private var lookId = -1; private var lookX = 0f; private var lookY = 0f
     private var runId = -1
+    private var fireId = -1
     private val joyR = 60f * d
 
-    private fun runCx() = width - 70f * d
-    private fun runCy() = height - 70f * d
-    private fun runR() = 34f * d
+    private fun runCx() = width - 175f * d
+    private fun runCy() = height - 55f * d
+    private fun runR() = 32f * d
+    private fun fireCx() = width - 80f * d
+    private fun fireCy() = height - 85f * d
+    private fun fireR() = 44f * d
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val i = e.actionIndex
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val id = e.getPointerId(i); val x = e.getX(i); val y = e.getY(i)
-                if (hypot(x - runCx(), y - runCy()) < runR() * 1.4f) { runId = id; Player.run = true }
+                if (hypot(x - fireCx(), y - fireCy()) < fireR() * 1.3f) { fireId = id; Player.fire = true }
+                else if (hypot(x - runCx(), y - runCy()) < runR() * 1.4f) { runId = id; Player.run = true }
                 else if (x < width * 0.45f && joyId < 0) { joyId = id; joyCx = x; joyCy = y; joyX = x; joyY = y }
                 else if (lookId < 0) { lookId = id; lookX = x; lookY = y }
             }
@@ -46,10 +51,11 @@ class ControlsView(ctx: Context, private val versionText: String) : View(ctx) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                 val id = e.getPointerId(i)
-                if (e.actionMasked == MotionEvent.ACTION_CANCEL) { joyId = -1; lookId = -1; runId = -1; Player.run = false; Player.moveX = 0f; Player.moveY = 0f }
+                if (e.actionMasked == MotionEvent.ACTION_CANCEL) { joyId = -1; lookId = -1; runId = -1; fireId = -1; Player.fire = false; Player.run = false; Player.moveX = 0f; Player.moveY = 0f }
                 if (id == joyId) { joyId = -1; Player.moveX = 0f; Player.moveY = 0f }
                 if (id == lookId) lookId = -1
                 if (id == runId) { runId = -1; Player.run = false }
+                if (id == fireId) { fireId = -1; Player.fire = false }
             }
         }
         invalidate()
@@ -66,6 +72,14 @@ class ControlsView(ctx: Context, private val versionText: String) : View(ctx) {
         }
         p.style = Paint.Style.STROKE; p.color = Color.argb(150, 60, 60, 60)
         c.drawCircle(runCx(), runCy(), runR(), p)
+        p.style = Paint.Style.STROKE; p.color = Color.argb(if (Player.fire) 230 else 150, 160, 40, 30)
+        c.drawCircle(fireCx(), fireCy(), fireR(), p)
+        p.style = Paint.Style.FILL; p.textSize = 13f * d; p.textAlign = Paint.Align.CENTER
+        p.color = Color.argb(if (Player.fire) 255 else 170, 160, 40, 30)
+        c.drawText("FUEGO", fireCx(), fireCy() + 5f * d, p)
+        p.color = Color.argb(200, 40, 40, 40)
+        c.drawLine(width / 2f - 8f * d, height / 2f, width / 2f - 3f * d, height / 2f, p); c.drawLine(width / 2f + 3f * d, height / 2f, width / 2f + 8f * d, height / 2f, p)
+        c.drawLine(width / 2f, height / 2f - 8f * d, width / 2f, height / 2f - 3f * d, p); c.drawLine(width / 2f, height / 2f + 3f * d, width / 2f, height / 2f + 8f * d, p)
         p.style = Paint.Style.FILL; p.textSize = 12f * d; p.textAlign = Paint.Align.CENTER
         p.color = Color.argb(if (Player.run) 255 else 160, 60, 60, 60)
         c.drawText("CORRER", runCx(), runCy() + 4f * d, p)

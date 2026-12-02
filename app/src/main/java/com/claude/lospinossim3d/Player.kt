@@ -12,6 +12,7 @@ object Player {
     @Volatile var moveX = 0f        // joystick: -1..1 (derecha +)
     @Volatile var moveY = 0f        // joystick: -1..1 (adelante +)
     @Volatile var run = false
+    @Volatile var fire = false       // botón de disparo pulsado
     const val EYE = 1.7f
     const val WALK = 3.0f           // m/s
     const val RUN = 7.0f

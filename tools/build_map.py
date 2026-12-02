@@ -213,7 +213,7 @@ def main():
             tx, tz = cx + 0.45 * (mx - cx), cz + 0.45 * (mz - cz)
             ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
             box(mesh, tx, tz, ux, uz, 1.8, 1.8, h, h + 2.6)
-        foot.append([round(c, 2) for p in ring for c in p])
+        foot.append([round(c, 2) for p in ring for c in p] + [round(h, 2)])      # el último número es la altura
         mesh.col = (1.0, 1.0, 1.0)
     mesh.flush()
     os.makedirs(OUT, exist_ok=True)

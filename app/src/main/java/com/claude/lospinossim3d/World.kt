@@ -13,6 +13,7 @@ class World(ctx: Context) {
     val chunks = ArrayList<Chunk>()
     private val polys = ArrayList<FloatArray>()
     private val box = ArrayList<FloatArray>()      // minX, minZ, maxX, maxZ
+    private val heights = ArrayList<Float>()       // altura de cada edificio (m)
 
     init {
         val bytes = ctx.assets.open("map.bin").use { it.readBytes() }
@@ -36,7 +37,10 @@ class World(ctx: Context) {
         val js = JSONArray(ctx.assets.open("footprints.json").use { String(it.readBytes()) })
         for (i in 0 until js.length()) {
             val a = js.getJSONArray(i)
-            val f = FloatArray(a.length()) { a.getDouble(it).toFloat() }
+            val raw = FloatArray(a.length()) { a.getDouble(it).toFloat() }
+            val odd = raw.size % 2 == 1                  // si sobra un número, es la altura del edificio
+            val f = if (odd) raw.copyOf(raw.size - 1) else raw
+            heights.add(if (odd) raw[raw.size - 1] else 99f)
             polys.add(f)
             var x0 = Float.MAX_VALUE; var z0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var z1 = -Float.MAX_VALUE
             var k = 0
@@ -55,6 +59,29 @@ class World(ctx: Context) {
             if (inside(polys[i], x, z)) return true
         }
         return false
+    }
+
+    /** Altura del edificio en ese punto (0 si no hay). */
+    fun heightAt(x: Float, z: Float): Float {
+        for (i in polys.indices) {
+            val b = box[i]
+            if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue
+            if (inside(polys[i], x, z)) return heights[i]
+        }
+        return 0f
+    }
+
+    /** Distancia a la que un rayo choca con el suelo o un edificio; -1 si no choca dentro de `max`. */
+    fun rayHit(ox: Float, oy: Float, oz: Float, dx: Float, dy: Float, dz: Float, max: Float): Float {
+        var t = 0.5f
+        while (t < max) {
+            val x = ox + dx * t; val y = oy + dy * t; val z = oz + dz * t
+            if (y <= 0f) return if (dy < 0f) minOf(max, oy / -dy) else t
+            val h = heightAt(x, z)
+            if (h > 0f && y <= h) return t
+            t += 0.4f
+        }
+        return -1f
     }
 
     private fun inside(p: FloatArray, x: Float, z: Float): Boolean {
