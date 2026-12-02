@@ -1,0 +1,56 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KP: ${{ secrets.KEYSTORE_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar que ningún archivo supera 24 MB
+        run: |
+          BIG=$(find . -path ./.git -prune -o -type f -size +24M -print)
+          if [ -n "$BIG" ]; then echo "::error::Archivos de más de 24 MB: $BIG"; exit 1; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Preparar la clave de firma (siempre la misma)
+        run: |
+          if [ -z "$KP" ]; then echo "::error::Falta el secreto KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions)"; exit 1; fi
+          if [ ${#KP} -lt 12 ]; then echo "::error::KEYSTORE_PASSWORD debe tener al menos 12 caracteres"; exit 1; fi
+          if [ -f signing/keystore.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -in signing/keystore.enc -out "$RUNNER_TEMP/ks.jks" -pass env:KP
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/ks.jks" -storetype PKCS12 -alias lps3d \
+              -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KP" -keypass "$KP" -dname "CN=Los Pinos Sim 3D"
+            mkdir -p signing
+            openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/ks.jks" -out signing/keystore.enc -pass env:KP
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add signing/keystore.enc
+            git commit -m "Clave de firma cifrada (creada una sola vez)"
+            git push
+          fi
+      - name: Compilar APK firmado
+        run: gradle assembleRelease --no-daemon -PksFile="$RUNNER_TEMP/ks.jks" -PksPass="$KP"
+      - name: Verificar firma
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$APK" | head -3
+      - name: Publicar APK en Releases
+        run: |
+          V=$(grep -oP 'val gameVersion = "\K[^"]+' app/build.gradle.kts)
+          cp app/build/outputs/apk/release/app-release.apk "LosPinosSim3D-$V.apk"
+          gh release delete "v$V" -y --cleanup-tag || true
+          gh release create "v$V" "LosPinosSim3D-$V.apk" --title "Los Pinos Sim 3D $V" --notes "APK firmado, versión $V."
+          echo "Descarga: https://github.com/${{ github.repository }}/releases/download/v$V/LosPinosSim3D-$V.apk"

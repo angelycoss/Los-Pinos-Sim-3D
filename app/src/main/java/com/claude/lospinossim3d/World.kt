@@ -1,0 +1,67 @@
+package com.claude.lospinossim3d
+
+import android.content.Context
+import org.json.JSONArray
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/** Un trozo de malla: vértices (x y z nx ny nz sombra) e índices de 16 bits. */
+class Chunk(val verts: ByteBuffer, val nv: Int, val idx: ByteBuffer, val ni: Int)
+
+/** Carga map.bin (malla) y footprints.json (colisiones con edificios). */
+class World(ctx: Context) {
+    val chunks = ArrayList<Chunk>()
+    private val polys = ArrayList<FloatArray>()
+    private val box = ArrayList<FloatArray>()      // minX, minZ, maxX, maxZ
+
+    init {
+        val bytes = ctx.assets.open("map.bin").use { it.readBytes() }
+        val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        bb.position(4)
+        val n = bb.int
+        for (c in 0 until n) {
+            val nv = bb.int; val ni = bb.int
+            val vb = ByteBuffer.allocateDirect(nv * 28).order(ByteOrder.nativeOrder())
+            for (k in 0 until nv * 7) vb.putFloat(bb.float)
+            vb.position(0)
+            val ib = ByteBuffer.allocateDirect(ni * 2).order(ByteOrder.nativeOrder())
+            for (k in 0 until ni) ib.putShort(bb.short)
+            ib.position(0)
+            chunks.add(Chunk(vb, nv, ib, ni))
+        }
+        val js = JSONArray(ctx.assets.open("footprints.json").use { String(it.readBytes()) })
+        for (i in 0 until js.length()) {
+            val a = js.getJSONArray(i)
+            val f = FloatArray(a.length()) { a.getDouble(it).toFloat() }
+            polys.add(f)
+            var x0 = Float.MAX_VALUE; var z0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var z1 = -Float.MAX_VALUE
+            var k = 0
+            while (k < f.size) {
+                x0 = minOf(x0, f[k]); x1 = maxOf(x1, f[k]); z0 = minOf(z0, f[k + 1]); z1 = maxOf(z1, f[k + 1]); k += 2
+            }
+            box.add(floatArrayOf(x0 - 0.4f, z0 - 0.4f, x1 + 0.4f, z1 + 0.4f))
+        }
+    }
+
+    /** ¿Hay un edificio en ese punto? (con un margen de unos 40 cm alrededor del contorno) */
+    fun blocked(x: Float, z: Float): Boolean {
+        for (i in polys.indices) {
+            val b = box[i]
+            if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue
+            if (inside(polys[i], x, z)) return true
+        }
+        return false
+    }
+
+    private fun inside(p: FloatArray, x: Float, z: Float): Boolean {
+        var c = false
+        val n = p.size / 2
+        var j = n - 1
+        for (i in 0 until n) {
+            val xi = p[2 * i]; val zi = p[2 * i + 1]; val xj = p[2 * j]; val zj = p[2 * j + 1]
+            if ((zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c
+            j = i
+        }
+        return c
+    }
+}
