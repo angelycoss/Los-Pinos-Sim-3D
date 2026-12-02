@@ -2,6 +2,5 @@ build/
 .gradle/
 local.properties
 *.jks
-*.keystore
 *.p12
 .idea/
