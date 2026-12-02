@@ -5,7 +5,7 @@ import org.json.JSONArray
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Un trozo de malla: vértices (x y z nx ny nz sombra) e índices de 16 bits. */
+/** Un trozo de malla: vértices (x y z nx ny nz sombra r g b) e índices de 16 bits. */
 class Chunk(val verts: ByteBuffer, val nv: Int, val idx: ByteBuffer, val ni: Int)
 
 /** Carga map.bin (malla), footprints.json (colisiones con edificios) y meta.json (punto de inicio). */
@@ -21,8 +21,8 @@ class World(ctx: Context) {
         val n = bb.int
         for (c in 0 until n) {
             val nv = bb.int; val ni = bb.int
-            val vb = ByteBuffer.allocateDirect(nv * 28).order(ByteOrder.nativeOrder())
-            for (k in 0 until nv * 7) vb.putFloat(bb.float)
+            val vb = ByteBuffer.allocateDirect(nv * 40).order(ByteOrder.nativeOrder())
+            for (k in 0 until nv * 10) vb.putFloat(bb.float)
             vb.position(0)
             val ib = ByteBuffer.allocateDirect(ni * 2).order(ByteOrder.nativeOrder())
             for (k in 0 until ni) ib.putShort(bb.short)

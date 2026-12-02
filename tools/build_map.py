@@ -7,6 +7,7 @@ Uso:  python3 tools/build_map.py data/holguin.gpkg   (necesita Python 3 y numpy)
 El origen (0,0) es el centro del mapa; app/src/main/assets/meta.json guarda el punto de inicio del jugador.
 Ejes: x = este, y = arriba, z = sur (el norte es -z). Origen = centro del mapa.
 Altura del terreno: el mapa NO trae datos de altura -> el suelo es plano (y = 0).
+Vértice = x y z nx ny nz sombra r g b (10 floats). Casi todo es blanco; el edificio especial lleva color.
 """
 import json, math, os, re, sqlite3, struct, sys
 import numpy as np
@@ -14,6 +15,7 @@ import numpy as np
 LAT0, LON0 = 20.89098, -75.81833
 M_LAT = 110540.0
 M_LON = 111320.0 * math.cos(math.radians(LAT0))
+SPECIAL_LL = (20.87880, -76.24396)  # edificio con forma y color propios (foto del usuario)
 START_LL = (20.87863, -76.24403)   # (lat, lon) donde aparece el jugador
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "app", "src", "main", "assets")
@@ -83,11 +85,11 @@ def triangulate(p):
     return out
 
 class Mesh:
-    def __init__(self): self.chunks = []; self.v = []; self.i = []
+    def __init__(self): self.chunks = []; self.v = []; self.i = []; self.col = (1.0, 1.0, 1.0)
     def tri(self, a, b, c, n, sh):
         if len(self.v) + 3 > 65000: self.flush()
         base = len(self.v)
-        for q in (a, b, c): self.v.append((q[0], q[1], q[2], n[0], n[1], n[2], sh))
+        for q in (a, b, c): self.v.append((q[0], q[1], q[2], n[0], n[1], n[2], sh) + self.col)
         self.i += [base, base + 1, base + 2]
     def flush(self):
         if self.i: self.chunks.append((self.v, self.i))
@@ -167,6 +169,9 @@ def main():
         lv = int(m.group(1)) if m else (1 if kind == "house" else 2)
         h = lv * FH + 0.3
         s = area2(ring)
+        flat_ring = [c for p in ring for c in p]
+        special = pip(flat_ring, (SPECIAL_LL[1] - LON0) * M_LON, -(SPECIAL_LL[0] - LAT0) * M_LAT)
+        mesh.col = CREAM if special else (1.0, 1.0, 1.0)
         edges = []
         for k in range(len(ring)):
             a, b = ring[k], ring[(k + 1) % len(ring)]
@@ -177,12 +182,14 @@ def main():
             edges.append((a, b, L, nx, nz))
             mesh.quad((a[0], 0.0, a[1]), (b[0], 0.0, b[1]), (b[0], h, b[1]), (a[0], h, a[1]), (nx, 0, nz), 1.0)
         mesh.flat(ring, h, 1.0)
-        if lv >= 2:
+        if special:
+            special_building(mesh, ring, h, FH)
+        elif lv >= 2:
             for a, b, L, nx, nz in edges:                       # cornisas entre plantas y borde del techo
                 for f in range(1, lv + 1):
                     y = h if f == lv else f * FH
                     ledge(mesh, a, b, nx, nz, y, 0.18, 0.30 if f == lv else 0.18, 0.96)
-        if lv >= 4 and len(edges) >= 3:
+        if lv >= 4 and len(edges) >= 3 and not special:
             ordered = sorted(edges, key=lambda e: -e[2])
             for a, b, L, nx, nz in ordered[:2]:                 # balcones en los dos lados largos
                 if L < 8: continue
@@ -199,6 +206,7 @@ def main():
             ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
             box(mesh, tx, tz, ux, uz, 1.8, 1.8, h, h + 2.6)
         foot.append([round(c, 2) for p in ring for c in p])
+        mesh.col = (1.0, 1.0, 1.0)
     mesh.flush()
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "map.bin"), "wb") as f:
@@ -216,6 +224,99 @@ def main():
     with open(os.path.join(OUT, "footprints.json"), "w") as f: json.dump(foot, f, separators=(",", ":"))
     print("inicio x %.1f z %.1f" % st); print("trozos", len(mesh.chunks), "edificios", len(builds), "calles", len(roads), "áreas", len(areas),
           "límites x %.0f..%.0f z %.0f..%.0f" % (x0, x1, z0, z1))
+
+CREAM = (1.0, 0.94, 0.76); CREAM2 = (0.90, 0.84, 0.64); WHITE = (1.0, 1.0, 1.0)
+GRAYC = (0.62, 0.60, 0.56); LGRAY = (0.80, 0.78, 0.74); DARK = (0.22, 0.16, 0.13); SLAT = (0.97, 0.97, 0.95)
+
+class Fr:
+    """Marco local de una pared: origen O, u a lo largo, n hacia afuera."""
+    def __init__(s, O, u, n): s.O, s.u, s.n = O, u, n
+    def p(s, a, d, y): return (s.O[0] + s.u[0] * a + s.n[0] * d, y, s.O[1] + s.u[1] * a + s.n[1] * d)
+
+def vq(m, f, a0, a1, d, y0, y1, col):
+    m.col = col
+    m.quad(f.p(a0, d, y0), f.p(a1, d, y0), f.p(a1, d, y1), f.p(a0, d, y1), (f.n[0], 0, f.n[1]), 1.0)
+
+def hq(m, f, a0, a1, d0, d1, y, col, up):
+    m.col = col
+    m.quad(f.p(a0, d0, y), f.p(a1, d0, y), f.p(a1, d1, y), f.p(a0, d1, y), (0, 1 if up else -1, 0), 1.0)
+
+def sideq(m, f, a, d0, d1, y0, y1, sgn, col):
+    m.col = col
+    m.quad(f.p(a, d0, y0), f.p(a, d1, y0), f.p(a, d1, y1), f.p(a, d0, y1), (f.u[0] * sgn, 0, f.u[1] * sgn), 1.0)
+
+def sq(m, f, a0, a1, d0, d1, y0, y1, col):
+    hq(m, f, a0, a1, d0, d1, y1, col, True); hq(m, f, a0, a1, d0, d1, y0, col, False)
+    vq(m, f, a0, a1, d1, y0, y1, col)
+    sideq(m, f, a0, d0, d1, y0, y1, -1, col); sideq(m, f, a1, d0, d1, y0, y1, 1, col)
+
+def louver(m, f, a0, a1, y0, y1, d=0.03):
+    vq(m, f, a0, a1, d, y0, y1, SLAT)
+    k = 0
+    while y0 + 0.18 + k * 0.22 < y1 - 0.1:
+        vq(m, f, a0, a1, d + 0.01, y0 + 0.18 + k * 0.22, y0 + 0.23 + k * 0.22, DARK); k += 1
+
+def special_building(m, ring, h, FH):
+    """Bloque de 5 plantas de la foto: cara sur con 4 balcones centrales, escalera a la derecha (este) que sube sobre el techo
+    con alero, aleros en el techo, plinto gris, persianas blancas y alerones escalonados en la cara oeste. Color crema."""
+    n = len(ring)
+    cx = sum(p[0] for p in ring) / n; cz = sum(p[1] for p in ring) / n
+    edges = [(ring[i], ring[(i + 1) % n]) for i in range(n) if math.hypot(ring[(i + 1) % n][0] - ring[i][0], ring[(i + 1) % n][1] - ring[i][1]) > 5]
+    a, b = max(edges, key=lambda e: (e[0][1] + e[1][1]) / 2)           # arista sur (z mayor)
+    S0, S1 = (a, b) if a[0] < b[0] else (b, a)
+    L = math.hypot(S1[0] - S0[0], S1[1] - S0[1])
+    u = ((S1[0] - S0[0]) / L, (S1[1] - S0[1]) / L)
+    nn = (-u[1], u[0])
+    if nn[0] * ((S0[0] + S1[0]) / 2 - cx) + nn[1] * ((S0[1] + S1[1]) / 2 - cz) < 0: nn = (u[1], -u[0])
+    fs = Fr(S0, u, nn)
+    t0, t1 = 0.26 * L, 0.72 * L                                          # tramo de balcones
+    # plinto y cornisas
+    sq(m, fs, 0, L, 0, 0.12, 0, 0.5, GRAYC)
+    for f in range(1, 5): sq(m, fs, 0, L, 0, 0.1, f * FH - 0.15, f * FH, CREAM2)
+    # aleros del techo
+    sq(m, fs, 0, t0, 0, 1.1, h - 0.05, h + 0.15, LGRAY)
+    sq(m, fs, t0, t1, 0, 1.7, h - 0.05, h + 0.15, LGRAY)
+    # planta baja: porche con baranda y puerta
+    sq(m, fs, t0, t1, 0, 1.0, 0, 0.35, GRAYC)
+    vq(m, fs, t0, t1, 1.0, 0.35, 1.2, WHITE)
+    vq(m, fs, (t0 + t1) / 2 - 0.5, (t0 + t1) / 2 + 0.5, 0.03, 0.35, 2.2, DARK)
+    # balcones de las plantas 2 a 5
+    for f in range(1, 5):
+        y = f * FH
+        sq(m, fs, t0 + 0.2, t1 - 0.2, 0, 1.4, y - 0.2, y, CREAM2)
+        vq(m, fs, t0 + 0.2, t1 - 0.2, 1.4, y, y + 1.0, WHITE)
+        sideq(m, fs, t0 + 0.2, 0, 1.4, y, y + 1.0, -1, WHITE); sideq(m, fs, t1 - 0.2, 0, 1.4, y, y + 1.0, 1, WHITE)
+        c = (t0 + t1) / 2
+        vq(m, fs, c - 0.9, c - 0.1, 0.03, y, y + 2.1, DARK)
+        louver(m, fs, c + 0.15, c + 0.95, y + 0.3, y + 2.0)
+    # caja de escalera (este): sube sobre el techo, con alero y persianas
+    mid = (t1 + 0.5 + L) / 2
+    m.col = CREAM
+    box(m, S0[0] + u[0] * mid - nn[0] * 5.0, S0[1] + u[1] * mid - nn[1] * 5.0, u[0], u[1], (L - t1 - 0.5) / 2, 5.0, h, h + 1.6)
+    sq(m, fs, t1 + 0.3, L + 0.5, -10.0, 0.8, h + 1.6, h + 1.8, LGRAY)
+    cw = (t1 + L) / 2
+    for f in range(0, 5):
+        louver(m, fs, cw - 0.55, cw + 0.55, f * FH + 0.8, f * FH + 2.0)
+    louver(m, fs, cw - 0.55, cw + 0.55, h + 0.2, h + 1.3)
+    # tramo oeste de la cara sur: persianas
+    for f in range(0, 5):
+        louver(m, fs, 0.5, 1.7, f * FH + 0.8, f * FH + 2.0)
+    # cara oeste: alerones escalonados y persianas
+    W1 = max((e for e in [(S0, ring[(ring.index(S0) - 1) % n]), (S0, ring[(ring.index(S0) + 1) % n])]), key=lambda e: abs(e[1][1] - e[0][1]))[1]
+    Lw = math.hypot(W1[0] - S0[0], W1[1] - S0[1])
+    uw = ((W1[0] - S0[0]) / Lw, (W1[1] - S0[1]) / Lw)
+    nw = (-uw[1], uw[0])
+    if nw[0] * (S0[0] - cx) + nw[1] * (S0[1] - cz) < 0 and nw[0] > 0: nw = (uw[1], -uw[0])
+    if nw[0] > 0: nw = (-nw[0], -nw[1])                                   # hacia el oeste
+    fw = Fr(S0, uw, nw)
+    for f in range(1, 5):
+        y = f * FH
+        a0 = 1.0 if f % 2 else 4.0
+        sq(m, fw, a0, a0 + 2.0, 0, 0.9, y - 0.18, y, CREAM2)
+        vq(m, fw, a0, a0 + 2.0, 0.9, y, y + 0.9, WHITE)
+    for f in range(0, 5):
+        louver(m, fw, 7.5, 8.7, f * FH + 0.8, f * FH + 2.0)
+        louver(m, fw, 10.5, 11.7, f * FH + 0.8, f * FH + 2.0)
 
 def pip(flat, x, z):
     c = False; n = len(flat) // 2; j = n - 1
