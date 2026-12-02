@@ -5,7 +5,7 @@ plugins {
 
 // ── VERSIÓN ── Para publicar una versión nueva solo se cambia esta línea (0.0.1 → 0.0.2 …).
 // El versionCode se calcula solo (mayor*10000 + menor*100 + parche) y siempre sube.
-val gameVersion = "0.0.4"
+val gameVersion = "0.0.5"
 val gameVersionCode = gameVersion.split(".").let { it[0].toInt() * 10000 + it[1].toInt() * 100 + it[2].toInt() }
 
 android {

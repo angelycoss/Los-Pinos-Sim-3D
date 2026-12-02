@@ -16,6 +16,7 @@ LAT0, LON0 = 20.89098, -75.81833
 M_LAT = 110540.0
 M_LON = 111320.0 * math.cos(math.radians(LAT0))
 SPECIAL_LL = (20.87880, -76.24396)  # edificio con forma y color propios (foto del usuario)
+HOUSE_LL = (20.87854, -76.24390)    # casa de 2 plantas con porche, balcones y tinacos (foto del usuario)
 START_LL = (20.87863, -76.24403)   # (lat, lon) donde aparece el jugador
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "app", "src", "main", "assets")
@@ -171,7 +172,8 @@ def main():
         s = area2(ring)
         flat_ring = [c for p in ring for c in p]
         special = pip(flat_ring, (SPECIAL_LL[1] - LON0) * M_LON, -(SPECIAL_LL[0] - LAT0) * M_LAT)
-        mesh.col = CREAM if special else (1.0, 1.0, 1.0)
+        house = pip(flat_ring, (HOUSE_LL[1] - LON0) * M_LON, -(HOUSE_LL[0] - LAT0) * M_LAT)
+        mesh.col = CREAM if special else (HOUSE_WALL if house else (1.0, 1.0, 1.0))
         edges = []
         for k in range(len(ring)):
             a, b = ring[k], ring[(k + 1) % len(ring)]
@@ -184,6 +186,8 @@ def main():
         mesh.flat(ring, h, 1.0)
         if special:
             special_building(mesh, ring, h, FH)
+        elif house:
+            special_house(mesh, ring, h)
         elif lv >= 2:
             for a, b, L, nx, nz in edges:                       # cornisas entre plantas y borde del techo
                 for f in range(1, lv + 1):
@@ -317,6 +321,79 @@ def special_building(m, ring, h, FH):
     for f in range(0, 5):
         louver(m, fw, 7.5, 8.7, f * FH + 0.8, f * FH + 2.0)
         louver(m, fw, 10.5, 11.7, f * FH + 0.8, f * FH + 2.0)
+
+HOUSE_WALL = (0.93, 0.85, 0.70); ORANGE = (0.95, 0.70, 0.48); GRAYD = (0.42, 0.42, 0.40); CONC = (0.74, 0.72, 0.67)
+ROOFC = (0.20, 0.22, 0.26); RAIL = (0.24, 0.17, 0.14); TANK = (0.74, 0.74, 0.70); DOORC = (0.22, 0.25, 0.28)
+
+def cyl(m, cx, cz, r, y0, y1, col, n=12):
+    m.col = col
+    pts = [(cx + r * math.cos(2 * math.pi * k / n), cz + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    for k in range(n):
+        a, b = pts[k], pts[(k + 1) % n]
+        mx, mz = (a[0] + b[0]) / 2 - cx, (a[1] + b[1]) / 2 - cz
+        L = math.hypot(mx, mz)
+        m.quad((a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1]), (mx / L, 0, mz / L), 1.0)
+        m.tri((cx, y1, cz), (a[0], y1, a[1]), (b[0], y1, b[1]), (0, 1, 0), 1.0)
+
+def special_house(m, ring, h):
+    """Casa de 2 plantas de la foto. Fachada larga (oeste): ventana con persianas, balcón con porche y puerta, columna,
+    balcón estrecho, y tramo gris; cara norte con muro calado; techo oscuro con tres tinacos."""
+    FH = 3.0
+    n = len(ring)
+    cx = sum(p[0] for p in ring) / n; cz = sum(p[1] for p in ring) / n
+    # techo oscuro
+    m.col = ROOFC; m.flat(ring, h + 0.05, 1.0)
+    # esquina noroeste = vértice con x mínimo y z mínimo (aprox.)
+    p0 = min(ring, key=lambda q: q[0] + q[1])
+    i0 = ring.index(p0)
+    nb = [ring[(i0 - 1) % n], ring[(i0 + 1) % n]]
+    wst = max(nb, key=lambda q: abs(q[1] - p0[1]))        # vecino a lo largo de la cara oeste (larga)
+    nst = min(nb, key=lambda q: abs(q[1] - p0[1]))        # vecino a lo largo de la cara norte (corta)
+    Lw = math.hypot(wst[0] - p0[0], wst[1] - p0[1]); uw = ((wst[0] - p0[0]) / Lw, (wst[1] - p0[1]) / Lw)
+    nw = (-uw[1], uw[0])
+    if nw[0] * (p0[0] - cx) + nw[1] * (p0[1] - cz) < 0: nw = (uw[1], -uw[0])
+    fw = Fr(p0, uw, nw)
+    Ln = math.hypot(nst[0] - p0[0], nst[1] - p0[1]); un = ((nst[0] - p0[0]) / Ln, (nst[1] - p0[1]) / Ln)
+    nn = (-un[1], un[0])
+    if nn[0] * (p0[0] - cx) + nn[1] * (p0[1] - cz) < 0: nn = (un[1], -un[0])
+    fn = Fr(p0, un, nn)
+    D = 0.05
+    # --- fachada oeste ---
+    vq(m, fw, 0, Lw, D, 0.6, 3.0, ORANGE)                       # planta baja naranja
+    vq(m, fw, 0, Lw, D, 0.0, 0.6, GRAYD)                        # zócalo
+    vq(m, fw, 0, 3.0, D, 2.6, 3.4, GRAYD)                       # franja manchada entre plantas (tramo 1)
+    vq(m, fw, 9.4, Lw, D, 0.6, 3.0, GRAYD)                      # tramo derecho gris
+    louver(m, fw, 0.6, 2.2, 0.9, 2.4, 0.09); louver(m, fw, 0.6, 2.2, 3.9, 5.4, 0.09)
+    sq(m, fw, 0, 3.0, 0, 0.5, h - 0.05, h + 0.12, LGRAY)         # alero izquierdo
+    sq(m, fw, 3.3, 9.3, 0, 1.2, FH - 0.2, FH, CONC)             # losa de balcones / techo del porche
+    sq(m, fw, 3.3, 7.4, 0, 1.2, 0, 0.12, GRAYC)                 # piso del porche
+    for a0, a1 in ((3.3, 7.0), (7.6, 9.3)):                      # barandas (hierro oscuro)
+        vq(m, fw, a0, a1, 1.2 if a0 < 5 else 0.9, FH, FH + 1.0, RAIL)
+    sideq(m, fw, 3.3, 0, 1.2, FH, FH + 1.0, -1, RAIL); sideq(m, fw, 7.0, 0, 1.2, FH, FH + 1.0, 1, RAIL)
+    vq(m, fw, 4.4, 5.5, 0.08, FH, FH + 2.3, DOORC)             # puerta del balcón grande
+    louver(m, fw, 6.0, 6.7, FH + 0.4, FH + 2.0, 0.09)
+    vq(m, fw, 7.9, 8.6, 0.08, FH, FH + 2.1, DOORC)             # puerta del balcón estrecho
+    vq(m, fw, 4.2, 5.2, 0.08, 0.12, 2.4, DOORC)                # puerta de la planta baja
+    louver(m, fw, 5.6, 6.6, 0.9, 2.4, 0.09)
+    sq(m, fw, 7.0, 7.4, 0.9, 1.3, 0, FH - 0.2, CONC)           # columna del porche
+    louver(m, fw, 7.8, 8.8, 0.9, 2.4, 0.09)
+    vq(m, fw, 9.4, 10.2, 0.08, 0.1, 2.5, DOORC)                # entrada a la escalera
+    for r in range(4):                                          # celosía (cuadritos oscuros)
+        for c in range(2):
+            vq(m, fw, 10.2 + c * 0.45, 10.2 + c * 0.45 + 0.28, 0.08, 3.7 + r * 0.42, 3.7 + r * 0.42 + 0.28, RAIL)
+    # --- cara norte ---
+    vq(m, fn, 0, Ln, D, 0.0, 3.0, GRAYD)
+    vq(m, fn, 3.4, 4.6, 0.08, 3.9, 5.0, RAIL)                   # ventanita
+    for r in range(4):
+        for c in range(2):
+            vq(m, fn, 0.8 + c * 0.45, 0.8 + c * 0.45 + 0.28, 0.08, 3.5 + r * 0.45, 3.5 + r * 0.45 + 0.28, RAIL)
+    # --- tinacos en el techo (hacia el sur-este) ---
+    for a, d in ((8.6, -1.4), (9.9, -1.5), (9.2, -3.4)):
+        px, _, pz = fw.p(a, d, 0)
+        sq(m, Fr((px - 0.5, pz - 0.5), (1, 0), (0, 1)), 0, 1.0, 0, 1.0, h, h + 0.55, GRAYD) if False else None
+        m.col = GRAYD
+        box(m, px, pz, 1.0, 0.0, 0.55, 0.55, h, h + 0.55)
+        cyl(m, px, pz, 0.7, h + 0.55, h + 1.7, TANK)
 
 def pip(flat, x, z):
     c = False; n = len(flat) // 2; j = n - 1
