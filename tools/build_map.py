@@ -3,8 +3,9 @@
 Convierte data/lp.gpkg (OpenStreetMap, Los Pinos) en la malla 3D que carga el juego:
   app/src/main/assets/map.bin         (mallas por trozos: x y z nx ny nz sombra)
   app/src/main/assets/footprints.json (contornos de edificios para colisiones)
-Uso:  python3 tools/build_map.py data/lp.gpkg      (necesita Python 3 y numpy)
-Ejes: x = este, y = arriba, z = sur (el norte es -z). Origen = Parque Los Pinos.
+Uso:  python3 tools/build_map.py data/holguin.gpkg   (necesita Python 3 y numpy)
+El origen (0,0) es el centro del mapa; app/src/main/assets/meta.json guarda el punto de inicio del jugador.
+Ejes: x = este, y = arriba, z = sur (el norte es -z). Origen = centro del mapa.
 Altura del terreno: el mapa NO trae datos de altura -> el suelo es plano (y = 0).
 """
 import json, math, os, re, sqlite3, struct, sys
@@ -101,9 +102,24 @@ class Mesh:
 HW = {"motorway": 9, "trunk": 9, "primary": 8, "secondary": 7, "tertiary": 6, "residential": 5,
       "unclassified": 4, "service": 3.5, "track": 3, "path": 1.4, "footway": 1.3, "steps": 1.3, "cycleway": 1.6}
 
+def set_origin(db):
+    global LAT0, LON0, M_LON
+    la, lo = [], []
+    for (blob,) in db.execute("select geom from multipolygons"):
+        g = parse_gpkg(blob)
+        if g is None: continue
+        stack = [g]
+        while stack:
+            q = stack.pop()
+            if isinstance(q, np.ndarray): la += [q[:, 1].min(), q[:, 1].max()]; lo += [q[:, 0].min(), q[:, 0].max()]
+            elif isinstance(q, list): stack += q
+    LAT0 = (min(la) + max(la)) / 2; LON0 = (min(lo) + max(lo)) / 2
+    M_LON = 111320.0 * math.cos(math.radians(LAT0))
+
 def main():
     gp = sys.argv[1]
     db = sqlite3.connect(gp)
+    set_origin(db)
     mesh = Mesh()
     foot = []
     xs, zs = [], []
@@ -143,20 +159,44 @@ def main():
         for a, b in zip(line, line[1:]): ribbon(mesh, a, b, w, 0.12, 0.70)
     for line, w in sorted(roads, key=lambda r: r[1], reverse=True):
         for a, b in zip(line, line[1:]): ribbon(mesh, a, b, w, 0.16 + (0.01 if w < 3 else 0), 1.0)
-    # edificios
+    # edificios (referencia: bloques de 5 plantas de hormigón con balcones, cornisas y caja de escalera)
+    FH = 2.9
     for ring, kind, tags, oid in builds:
         m = re.search(r'"building:levels"=>"(\d+)', tags)
-        lv = int(m.group(1)) if m else {"apartments": 4, "school": 2, "church": 2}.get(kind, 1)
-        h = lv * 3.0 + 0.4 + ((int(oid) * 2654435761) % 100) / 100.0 * 0.8
+        lv = int(m.group(1)) if m else (1 if kind == "house" else 2)
+        h = lv * FH + 0.3
         s = area2(ring)
+        edges = []
         for k in range(len(ring)):
             a, b = ring[k], ring[(k + 1) % len(ring)]
             dx, dz = b[0] - a[0], b[1] - a[1]
             L = math.hypot(dx, dz)
             if L < 1e-6: continue
             nx, nz = (dz / L, -dx / L) if s > 0 else (-dz / L, dx / L)
+            edges.append((a, b, L, nx, nz))
             mesh.quad((a[0], 0.0, a[1]), (b[0], 0.0, b[1]), (b[0], h, b[1]), (a[0], h, a[1]), (nx, 0, nz), 1.0)
         mesh.flat(ring, h, 1.0)
+        if lv >= 2:
+            for a, b, L, nx, nz in edges:                       # cornisas entre plantas y borde del techo
+                for f in range(1, lv + 1):
+                    y = h if f == lv else f * FH
+                    ledge(mesh, a, b, nx, nz, y, 0.18, 0.30 if f == lv else 0.18, 0.96)
+        if lv >= 4 and len(edges) >= 3:
+            ordered = sorted(edges, key=lambda e: -e[2])
+            for a, b, L, nx, nz in ordered[:2]:                 # balcones en los dos lados largos
+                if L < 8: continue
+                ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+                for f in range(1, lv):
+                    y = f * FH
+                    for t0 in (0.18, 0.58):                      # dos balcones por planta y lado
+                        p0 = (a[0] + ux * L * t0, a[1] + uz * L * t0); p1 = (a[0] + ux * L * (t0 + 0.24), a[1] + uz * L * (t0 + 0.24))
+                        balcony(mesh, p0, p1, nx, nz, y)
+            a, b, L, nx, nz = min(edges, key=lambda e: e[2])      # caja de escalera sobre el techo
+            cx = sum(p[0] for p in ring) / len(ring); cz = sum(p[1] for p in ring) / len(ring)
+            mx, mz = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+            tx, tz = cx + 0.45 * (mx - cx), cz + 0.45 * (mz - cz)
+            ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L
+            box(mesh, tx, tz, ux, uz, 1.8, 1.8, h, h + 2.6)
         foot.append([round(c, 2) for p in ring for c in p])
     mesh.flush()
     os.makedirs(OUT, exist_ok=True)
@@ -165,9 +205,42 @@ def main():
         for v, i in mesh.chunks:
             f.write(struct.pack("<II", len(v), len(i)))
             f.write(np.array(v, dtype="<f4").tobytes()); f.write(np.array(i, dtype="<u2").tobytes())
+    cand = [pt for line, w in roads for pt in line if w >= 3.0 and not any(pip(f, pt[0], pt[1]) for f in foot)]
+    st = min(cand or [(0.0, 0.0)], key=lambda q: q[0] * q[0] + q[1] * q[1])
+    with open(os.path.join(OUT, "meta.json"), "w") as f: json.dump({"startX": round(st[0], 1), "startZ": round(st[1], 1)}, f)
     with open(os.path.join(OUT, "footprints.json"), "w") as f: json.dump(foot, f, separators=(",", ":"))
     print("trozos", len(mesh.chunks), "edificios", len(builds), "calles", len(roads), "áreas", len(areas),
           "límites x %.0f..%.0f z %.0f..%.0f" % (x0, x1, z0, z1))
+
+def pip(flat, x, z):
+    c = False; n = len(flat) // 2; j = n - 1
+    for i in range(n):
+        xi, zi, xj, zj = flat[2*i], flat[2*i+1], flat[2*j], flat[2*j+1]
+        if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi: c = not c
+        j = i
+    return c
+
+def ledge(mesh, a, b, nx, nz, y, out, t, sh):
+    A1 = (a[0] + nx * out, a[1] + nz * out); B1 = (b[0] + nx * out, b[1] + nz * out)
+    mesh.quad((a[0], y, a[1]), (b[0], y, b[1]), (B1[0], y, B1[1]), (A1[0], y, A1[1]), (0, 1, 0), sh)
+    mesh.quad((A1[0], y - t, A1[1]), (B1[0], y - t, B1[1]), (B1[0], y, B1[1]), (A1[0], y, A1[1]), (nx, 0, nz), sh)
+
+def balcony(mesh, p0, p1, nx, nz, y):
+    d = 1.3
+    q0 = (p0[0] + nx * d, p0[1] + nz * d); q1 = (p1[0] + nx * d, p1[1] + nz * d)
+    mesh.quad((p0[0], y, p0[1]), (p1[0], y, p1[1]), (q1[0], y, q1[1]), (q0[0], y, q0[1]), (0, 1, 0), 0.97)     # losa
+    mesh.quad((q0[0], y - 0.2, q0[1]), (q1[0], y - 0.2, q1[1]), (q1[0], y, q1[1]), (q0[0], y, q0[1]), (nx, 0, nz), 0.92)
+    mesh.quad((q0[0], y, q0[1]), (q1[0], y, q1[1]), (q1[0], y + 1.0, q1[1]), (q0[0], y + 1.0, q0[1]), (nx, 0, nz), 0.88)  # baranda
+
+def box(mesh, cx, cz, ux, uz, hu, hv, y0, y1):
+    vx, vz = -uz, ux
+    c = [(cx + ux*hu + vx*hv, cz + uz*hu + vz*hv), (cx - ux*hu + vx*hv, cz - uz*hu + vz*hv),
+         (cx - ux*hu - vx*hv, cz - uz*hu - vz*hv), (cx + ux*hu - vx*hv, cz + uz*hu - vz*hv)]
+    nrm = [(vx, vz), (-ux, -uz), (-vx, -vz), (ux, uz)]
+    for k in range(4):
+        a, b = c[k], c[(k + 1) % 4]
+        mesh.quad((a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1]), (nrm[k][0], 0, nrm[k][1]), 1.0)
+    mesh.quad((c[0][0], y1, c[0][1]), (c[1][0], y1, c[1][1]), (c[2][0], y1, c[2][1]), (c[3][0], y1, c[3][1]), (0, 1, 0), 1.0)
 
 def ribbon(mesh, a, b, w, y, sh):
     dx, dz = b[0] - a[0], b[1] - a[1]

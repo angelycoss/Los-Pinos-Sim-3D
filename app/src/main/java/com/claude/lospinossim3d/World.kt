@@ -8,7 +8,7 @@ import java.nio.ByteOrder
 /** Un trozo de malla: vértices (x y z nx ny nz sombra) e índices de 16 bits. */
 class Chunk(val verts: ByteBuffer, val nv: Int, val idx: ByteBuffer, val ni: Int)
 
-/** Carga map.bin (malla) y footprints.json (colisiones con edificios). */
+/** Carga map.bin (malla), footprints.json (colisiones con edificios) y meta.json (punto de inicio). */
 class World(ctx: Context) {
     val chunks = ArrayList<Chunk>()
     private val polys = ArrayList<FloatArray>()
@@ -29,6 +29,10 @@ class World(ctx: Context) {
             ib.position(0)
             chunks.add(Chunk(vb, nv, ib, ni))
         }
+        try {
+            val m = org.json.JSONObject(ctx.assets.open("meta.json").use { String(it.readBytes()) })
+            Player.x = m.getDouble("startX").toFloat(); Player.z = m.getDouble("startZ").toFloat()
+        } catch (e: Exception) { }
         val js = JSONArray(ctx.assets.open("footprints.json").use { String(it.readBytes()) })
         for (i in 0 until js.length()) {
             val a = js.getJSONArray(i)
