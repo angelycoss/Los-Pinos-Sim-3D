@@ -32,7 +32,7 @@ jobs:
       - name: Publicar APK en Releases
         run: |
           V=$(grep -oP 'val gameVersion = "\K[^"]+' app/build.gradle.kts)
-          cp app/build/outputs/apk/release/app-release.apk "LosPinosSim3D-$V.apk"
+          cp app/build/outputs/apk/release/app-release.apk "VillanuevaWarfare3D-$V.apk"
           gh release delete "v$V" -y --cleanup-tag || true
-          gh release create "v$V" "LosPinosSim3D-$V.apk" --title "Los Pinos Sim 3D $V" --notes "APK firmado, versión $V."
-          echo "Descarga: https://github.com/${{ github.repository }}/releases/download/v$V/LosPinosSim3D-$V.apk"
+          gh release create "v$V" "VillanuevaWarfare3D-$V.apk" --title "Villanueva Warfare 3D $V" --notes "APK firmado, versión $V."
+          echo "Descarga: https://github.com/${{ github.repository }}/releases/download/v$V/VillanuevaWarfare3D-$V.apk"

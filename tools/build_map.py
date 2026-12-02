@@ -14,6 +14,7 @@ import numpy as np
 LAT0, LON0 = 20.89098, -75.81833
 M_LAT = 110540.0
 M_LON = 111320.0 * math.cos(math.radians(LAT0))
+START_LL = (20.87863, -76.24403)   # (lat, lon) donde aparece el jugador
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "app", "src", "main", "assets")
 
@@ -205,11 +206,15 @@ def main():
         for v, i in mesh.chunks:
             f.write(struct.pack("<II", len(v), len(i)))
             f.write(np.array(v, dtype="<f4").tobytes()); f.write(np.array(i, dtype="<u2").tobytes())
-    cand = [pt for line, w in roads for pt in line if w >= 3.0 and not any(pip(f, pt[0], pt[1]) for f in foot)]
-    st = min(cand or [(0.0, 0.0)], key=lambda q: q[0] * q[0] + q[1] * q[1])
+    sx = (START_LL[1] - LON0) * M_LON; sz = -(START_LL[0] - LAT0) * M_LAT
+    st = (sx, sz)
+    if any(pip(f, sx, sz) for f in foot):
+        print("AVISO: el punto de inicio cae dentro de un edificio; se mueve al punto libre más cercano")
+        free = [(sx + dx, sz + dz) for dx in range(-30, 31) for dz in range(-30, 31) if not any(pip(f, sx + dx, sz + dz) for f in foot)]
+        st = min(free, key=lambda q: (q[0]-sx)**2 + (q[1]-sz)**2)
     with open(os.path.join(OUT, "meta.json"), "w") as f: json.dump({"startX": round(st[0], 1), "startZ": round(st[1], 1)}, f)
     with open(os.path.join(OUT, "footprints.json"), "w") as f: json.dump(foot, f, separators=(",", ":"))
-    print("trozos", len(mesh.chunks), "edificios", len(builds), "calles", len(roads), "áreas", len(areas),
+    print("inicio x %.1f z %.1f" % st); print("trozos", len(mesh.chunks), "edificios", len(builds), "calles", len(roads), "áreas", len(areas),
           "límites x %.0f..%.0f z %.0f..%.0f" % (x0, x1, z0, z1))
 
 def pip(flat, x, z):

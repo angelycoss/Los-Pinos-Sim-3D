@@ -1,7 +1,7 @@
 # AGENTS.md — guía para personas e IA que editen este proyecto
 
 ## Objetivo
-Juego 3D de Android (OpenGL ES 2.0, Kotlin, sin dependencias externas) que muestra el mapa de la zona de bloques de apartamentos de Holguín (Cuba) (extracto OSM `data/holguin.gpkg`; el mapa anterior de Los Pinos sigue en `data/lp.gpkg`) en blanco/gris claro, sin texturas: suelo, áreas, calles y edificios extruidos. El jugador camina en primera persona. Proyecto personal de aprendizaje, no se comparte.
+Villanueva Warfare 3D (nombre del juego desde la 0.0.3; el repositorio y el paquete conservan el nombre original) — juego 3D de Android (OpenGL ES 2.0, Kotlin, sin dependencias externas) que muestra el mapa de la zona de bloques de apartamentos de Holguín (Cuba) (extracto OSM `data/holguin.gpkg`; el mapa anterior de Los Pinos sigue en `data/lp.gpkg`) en blanco/gris claro, sin texturas: suelo, áreas, calles y edificios extruidos. El jugador camina en primera persona. Proyecto personal de aprendizaje, no se comparte.
 El usuario trabaja SOLO desde un teléfono: nada de PC; todo se compila en GitHub Actions. No tiene conocimientos de programación: los pasos manuales se explican con nombres exactos de botones.
 
 ## Estructura
@@ -13,7 +13,7 @@ El usuario trabaja SOLO desde un teléfono: nada de PC; todo se compila en GitHu
 - `app/debug.keystore` — clave de firma fija (ver Firma).
 
 ## Cómo compilar
-Se compila solo al subir a la rama `main` (o *Actions › Build APK › Run workflow*). El APK firmado queda en *Releases* como `LosPinosSim3D-<versión>.apk`; enlace: `https://github.com/angelycoss/Los-Pinos-Sim-3D/releases/download/v<versión>/LosPinosSim3D-<versión>.apk`.
+Se compila solo al subir a la rama `main` (o *Actions › Build APK › Run workflow*). El APK firmado queda en *Releases* como `VillanuevaWarfare3D-<versión>.apk`; enlace: `https://github.com/angelycoss/Los-Pinos-Sim-3D/releases/download/v<versión>/VillanuevaWarfare3D-<versión>.apk`.
 No hay compilador local: tras cada subida hay que revisar el resultado (`gh run list`, `gh run view <id> --log-failed`) y corregir errores.
 
 ## Versionado
@@ -36,10 +36,11 @@ Ningún archivo del repositorio puede pasar de 24 MB (el workflow lo comprueba y
 - Sin dependencias externas: APK pequeño.
 - El mapa NO trae altura del terreno: el suelo es plano (`Player.groundAt`). Si se consigue un modelo de elevación, hay que añadirlo en `build_map.py` y en `groundAt`.
 
-## Estado actual (0.0.2)
-Mapa en 3D de Holguín (168 edificios; 39 de 5 plantas con cornisas, balcones y caja de escalera, según la foto de referencia del usuario: bloques de hormigón de 5 pisos), niebla clara, caminar/correr, mirar, colisión con edificios. Todo blanco/gris claro, sin texturas. Alturas: 2,9 m por planta usando `building:levels` de OSM (2 plantas si no hay dato, 1 si es casa).
+## Estado actual (0.0.3)
+Aparece en lat 20.87863, lon -76.24403 (`START_LL` en `tools/build_map.py`). Mapa en 3D de Holguín (168 edificios; 39 de 5 plantas con cornisas, balcones y caja de escalera, según la foto de referencia del usuario: bloques de hormigón de 5 pisos), niebla clara, caminar/correr, mirar, colisión con edificios. Todo blanco/gris claro, sin texturas. Alturas: 2,9 m por planta usando `building:levels` de OSM (2 plantas si no hay dato, 1 si es casa).
 
 ## Errores conocidos / límites
+- No hay árboles ni otros objetos: el mapa de OSM no trae árboles. Las imágenes de satélite que dio el usuario muestran árboles entre los bloques, tejados rojizos y una gran explanada de tierra/grava en el centro (pistas visuales para futuras versiones).
 - Sin probar en dispositivo (solo compila en CI).
 - Edificios sin patios interiores (solo el contorno exterior); alturas estimadas (3 m por piso).
 - Las áreas se apilan por tamaño en 3 capas (puede haber parpadeo si se solapan en la misma capa).
@@ -48,3 +49,4 @@ Mapa en 3D de Holguín (168 edificios; 39 de 5 plantas con cornisas, balcones y 
 ## Historial de cambios
 - 0.0.1 — Primera versión: mapa 3D blanco de Los Pinos, caminar con joystick, colisión con edificios, firma sencilla con clave fija del repositorio y publicación automática en Releases.
 - 0.0.2 — Mapa nuevo (Holguín, bloques de apartamentos) en lugar de Los Pinos; edificios de 5 plantas con cornisas, balcones y caja de escalera; punto de inicio en una calle (`meta.json`).
+- 0.0.3 — Nombre del juego: Villanueva Warfare 3D (etiqueta de la app, texto en pantalla, APK `VillanuevaWarfare3D-<versión>.apk`). Aparición en 20.87863, -76.24403.

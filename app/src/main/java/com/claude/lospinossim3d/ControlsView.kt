@@ -70,7 +70,7 @@ class ControlsView(ctx: Context, private val versionText: String) : View(ctx) {
         p.color = Color.argb(if (Player.run) 255 else 160, 60, 60, 60)
         c.drawText("CORRER", runCx(), runCy() + 4f * d, p)
         p.textAlign = Paint.Align.LEFT; p.color = Color.argb(200, 40, 40, 40)
-        c.drawText("Los Pinos Sim 3D  $versionText   x=%.0f z=%.0f".format(Player.x, Player.z), 10f * d, 20f * d, p)
+        c.drawText("Villanueva Warfare 3D  $versionText   x=%.0f z=%.0f".format(Player.x, Player.z), 10f * d, 20f * d, p)
         postInvalidateDelayed(200)
     }
 }
