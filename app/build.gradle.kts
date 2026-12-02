@@ -20,22 +20,20 @@ android {
         versionName = gameVersion
     }
 
-    // La clave de firma NO está en el repositorio: la prepara el workflow (ver AGENTS.md).
+    // Firma sencilla: clave fija incluida en el repositorio (app/debug.keystore). Todas las versiones llevan
+    // la misma firma, así se instalan una encima de otra. (Decisión del usuario: proyecto personal, no se comparte.)
     signingConfigs {
         create("rel") {
-            val f = project.findProperty("ksFile") as String?
-            if (f != null) {
-                storeFile = file(f)
-                storePassword = project.findProperty("ksPass") as String?
-                keyAlias = "lps3d"
-                keyPassword = project.findProperty("ksPass") as String?
-            }
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (project.hasProperty("ksFile")) signingConfig = signingConfigs.getByName("rel")
+            signingConfig = signingConfigs.getByName("rel")
         }
     }
     compileOptions {

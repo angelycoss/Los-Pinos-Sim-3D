@@ -10,7 +10,7 @@ El usuario trabaja SOLO desde un teléfono: nada de PC; todo se compila en GitHu
 - `app/src/main/assets/map.bin` y `footprints.json` — GENERADOS por `tools/build_map.py` desde `data/lp.gpkg`.
 - `tools/build_map.py` — convierte el mapa en malla 3D (`python3 tools/build_map.py data/lp.gpkg`; Python 3 + numpy). Solo hay que repetirlo si cambia el mapa o su aspecto.
 - `.github/workflows/build.yml` — compilación, firma y publicación en Releases.
-- `signing/keystore.enc` — clave de firma CIFRADA (se crea sola en la primera compilación).
+- `app/debug.keystore` — clave de firma fija (ver Firma).
 
 ## Cómo compilar
 Se compila solo al subir a la rama `main` (o *Actions › Build APK › Run workflow*). El APK firmado queda en *Releases* como `LosPinosSim3D-<versión>.apk`; enlace: `https://github.com/angelycoss/Los-Pinos-Sim-3D/releases/download/v<versión>/LosPinosSim3D-<versión>.apk`.
@@ -23,13 +23,13 @@ Primera versión 0.0.1; cada edición publicada sube el último número (0.0.2, 
 `com.claude.lospinossim3d`. NO CAMBIAR NUNCA (cambiarlo impide actualizar encima).
 
 ## Firma
-Todas las versiones se firman con la misma clave para instalar encima sin perder datos. La clave NUNCA está en claro en el repositorio: el workflow la crea una vez, la cifra (AES-256) con el secreto de GitHub `KEYSTORE_PASSWORD` y guarda solo `signing/keystore.enc`. Reglas: no borrar `signing/keystore.enc`; no cambiar `KEYSTORE_PASSWORD` (si se cambia o se pierde, no se podrá firmar igual y habrá que desinstalar); alias de la clave `lps3d`. No subir `*.jks`/`*.keystore` (están en `.gitignore`).
+Firma SENCILLA, decidida por el usuario (proyecto personal que no se comparte): todas las versiones se firman con la clave fija `app/debug.keystore` (contraseña `android`, alias `androiddebugkey`), que está en el repositorio. Así cada versión se instala encima de la anterior sin perder datos. Reglas: NO reemplazar ni regenerar `app/debug.keystore` (si cambia, no se podrá actualizar encima y habría que desinstalar). Esta clave es pública: cualquiera podría firmar una app que se instale como actualización de esta; no vale para publicar la app.
 
 ## Límite de archivos
 Ningún archivo del repositorio puede pasar de 24 MB (el workflow lo comprueba y falla si ocurre). Reutilizar recursos; comprimir o dividir lo grande. Tamaños actuales: `map.bin` ≈ 2,4 MB, `data/lp.gpkg` ≈ 0,8 MB.
 
 ## Reglas que no deben romperse
-- No cambiar el paquete ni la firma. No quitar el límite de 24 MB.
+- No cambiar el paquete ni `app/debug.keystore`. No quitar el límite de 24 MB.
 - Subir la versión en cada publicación y actualizar este archivo.
 - Ejes: x este, y arriba, z sur (norte = -z). Origen = Parque Los Pinos (20.89098, -75.81833).
 - No decir que algo funciona sin verlo compilar; nunca se ha probado en un dispositivo salvo que el historial lo diga.
@@ -46,4 +46,4 @@ Mapa en 3D (suelo, áreas con tonos de gris, calles, agua, 740 edificios con alt
 - Sin relieve, sin cielo/sol dinámico, sin sonido.
 
 ## Historial de cambios
-- 0.0.1 — Primera versión: mapa 3D blanco de Los Pinos, caminar con joystick, colisión con edificios, firma fija y publicación automática en Releases.
+- 0.0.1 — Primera versión: mapa 3D blanco de Los Pinos, caminar con joystick, colisión con edificios, firma sencilla con clave fija del repositorio y publicación automática en Releases.

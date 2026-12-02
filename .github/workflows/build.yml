@@ -9,7 +9,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      KP: ${{ secrets.KEYSTORE_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -24,25 +23,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Preparar la clave de firma (siempre la misma)
-        run: |
-          if [ -z "$KP" ]; then echo "::error::Falta el secreto KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions)"; exit 1; fi
-          if [ ${#KP} -lt 12 ]; then echo "::error::KEYSTORE_PASSWORD debe tener al menos 12 caracteres"; exit 1; fi
-          if [ -f signing/keystore.enc ]; then
-            openssl enc -d -aes-256-cbc -pbkdf2 -in signing/keystore.enc -out "$RUNNER_TEMP/ks.jks" -pass env:KP
-          else
-            keytool -genkeypair -keystore "$RUNNER_TEMP/ks.jks" -storetype PKCS12 -alias lps3d \
-              -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KP" -keypass "$KP" -dname "CN=Los Pinos Sim 3D"
-            mkdir -p signing
-            openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/ks.jks" -out signing/keystore.enc -pass env:KP
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add signing/keystore.enc
-            git commit -m "Clave de firma cifrada (creada una sola vez)"
-            git push
-          fi
       - name: Compilar APK firmado
-        run: gradle assembleRelease --no-daemon -PksFile="$RUNNER_TEMP/ks.jks" -PksPass="$KP"
+        run: gradle assembleRelease --no-daemon
       - name: Verificar firma
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
