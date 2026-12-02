@@ -336,61 +336,54 @@ def cyl(m, cx, cz, r, y0, y1, col, n=12):
         m.tri((cx, y1, cz), (a[0], y1, a[1]), (b[0], y1, b[1]), (0, 1, 0), 1.0)
 
 def special_house(m, ring, h):
-    """Casa de 2 plantas de la foto. Fachada larga (oeste): ventana con persianas, balcón con porche y puerta, columna,
-    balcón estrecho, y tramo gris; cara norte con muro calado; techo oscuro con tres tinacos."""
+    """Casa de 2 plantas de la foto. FRENTE = cara norte (corta): ventana con persianas, balcón grande con porche y puerta,
+    columna, balcón estrecho. COSTADO = cara oeste (larga): zócalo gris, entrada a la escalera, ventanita y muro calado;
+    techo oscuro con tres tinacos cerca de la esquina noroeste."""
     FH = 3.0
     n = len(ring)
     cx = sum(p[0] for p in ring) / n; cz = sum(p[1] for p in ring) / n
-    # techo oscuro
     m.col = ROOFC; m.flat(ring, h + 0.05, 1.0)
-    # esquina noroeste = vértice con x mínimo y z mínimo (aprox.)
-    p0 = min(ring, key=lambda q: q[0] + q[1])
-    i0 = ring.index(p0)
-    nb = [ring[(i0 - 1) % n], ring[(i0 + 1) % n]]
-    wst = max(nb, key=lambda q: abs(q[1] - p0[1]))        # vecino a lo largo de la cara oeste (larga)
-    nst = min(nb, key=lambda q: abs(q[1] - p0[1]))        # vecino a lo largo de la cara norte (corta)
-    Lw = math.hypot(wst[0] - p0[0], wst[1] - p0[1]); uw = ((wst[0] - p0[0]) / Lw, (wst[1] - p0[1]) / Lw)
-    nw = (-uw[1], uw[0])
-    if nw[0] * (p0[0] - cx) + nw[1] * (p0[1] - cz) < 0: nw = (uw[1], -uw[0])
-    fw = Fr(p0, uw, nw)
+    p0 = min(ring, key=lambda q: q[0] + q[1])                      # esquina noroeste
+    others = [q for q in ring if q is not p0]
+    nst = max((q for q in others if abs(q[1] - p0[1]) < 2.0), key=lambda q: math.hypot(q[0] - p0[0], q[1] - p0[1]))   # extremo este de la cara norte
+    wst = max((q for q in others if abs(q[0] - p0[0]) < 6.0 and q[1] - p0[1] > 5.0), key=lambda q: q[1])               # extremo sur de la cara oeste
     Ln = math.hypot(nst[0] - p0[0], nst[1] - p0[1]); un = ((nst[0] - p0[0]) / Ln, (nst[1] - p0[1]) / Ln)
     nn = (-un[1], un[0])
     if nn[0] * (p0[0] - cx) + nn[1] * (p0[1] - cz) < 0: nn = (un[1], -un[0])
     fn = Fr(p0, un, nn)
+    Lw = math.hypot(wst[0] - p0[0], wst[1] - p0[1]); uw = ((wst[0] - p0[0]) / Lw, (wst[1] - p0[1]) / Lw)
+    nw = (-uw[1], uw[0])
+    if nw[0] * (p0[0] - cx) + nw[1] * (p0[1] - cz) < 0: nw = (uw[1], -uw[0])
+    fw = Fr(p0, uw, nw)
     D = 0.05
-    # --- fachada oeste ---
-    vq(m, fw, 0, Lw, D, 0.6, 3.0, ORANGE)                       # planta baja naranja
-    vq(m, fw, 0, Lw, D, 0.0, 0.6, GRAYD)                        # zócalo
-    vq(m, fw, 0, 3.0, D, 2.6, 3.4, GRAYD)                       # franja manchada entre plantas (tramo 1)
-    vq(m, fw, 9.4, Lw, D, 0.6, 3.0, GRAYD)                      # tramo derecho gris
-    louver(m, fw, 0.6, 2.2, 0.9, 2.4, 0.09); louver(m, fw, 0.6, 2.2, 3.9, 5.4, 0.09)
-    sq(m, fw, 0, 3.0, 0, 0.5, h - 0.05, h + 0.12, LGRAY)         # alero izquierdo
-    sq(m, fw, 3.3, 9.3, 0, 1.2, FH - 0.2, FH, CONC)             # losa de balcones / techo del porche
-    sq(m, fw, 3.3, 7.4, 0, 1.2, 0, 0.12, GRAYC)                 # piso del porche
-    for a0, a1 in ((3.3, 7.0), (7.6, 9.3)):                      # barandas (hierro oscuro)
-        vq(m, fw, a0, a1, 1.2 if a0 < 5 else 0.9, FH, FH + 1.0, RAIL)
-    sideq(m, fw, 3.3, 0, 1.2, FH, FH + 1.0, -1, RAIL); sideq(m, fw, 7.0, 0, 1.2, FH, FH + 1.0, 1, RAIL)
-    vq(m, fw, 4.4, 5.5, 0.08, FH, FH + 2.3, DOORC)             # puerta del balcón grande
-    louver(m, fw, 6.0, 6.7, FH + 0.4, FH + 2.0, 0.09)
-    vq(m, fw, 7.9, 8.6, 0.08, FH, FH + 2.1, DOORC)             # puerta del balcón estrecho
-    vq(m, fw, 4.2, 5.2, 0.08, 0.12, 2.4, DOORC)                # puerta de la planta baja
-    louver(m, fw, 5.6, 6.6, 0.9, 2.4, 0.09)
-    sq(m, fw, 7.0, 7.4, 0.9, 1.3, 0, FH - 0.2, CONC)           # columna del porche
-    louver(m, fw, 7.8, 8.8, 0.9, 2.4, 0.09)
-    vq(m, fw, 9.4, 10.2, 0.08, 0.1, 2.5, DOORC)                # entrada a la escalera
-    for r in range(4):                                          # celosía (cuadritos oscuros)
+    # ---------- FRENTE (norte) ----------  a crece hacia el este; el costado (oeste) queda en a = 0
+    vq(m, fn, 0, Ln, D, 0.6, 3.0, ORANGE)
+    vq(m, fn, 0, Ln, D, 0.0, 0.6, GRAYD)
+    vq(m, fn, 4.4, Ln, D, 2.6, 3.4, GRAYD)                        # franja manchada bajo la ventana de la izquierda
+    sq(m, fn, 4.3, Ln + 0.2, 0, 0.5, h - 0.05, h + 0.12, LGRAY)    # alero del tramo de la ventana
+    louver(m, fn, 4.8, 5.4, 0.9, 2.4, 0.09); louver(m, fn, 4.8, 5.4, 3.9, 5.4, 0.09)
+    sq(m, fn, 0, 4.4, 0, 1.1, 0, 0.12, GRAYC)                      # piso del porche
+    sq(m, fn, 1.9, 4.4, 0, 1.1, FH - 0.2, FH, CONC)               # losa del balcón grande / techo del porche
+    sq(m, fn, 0.1, 1.6, 0, 0.8, FH - 0.2, FH, CONC)               # losa del balcón estrecho
+    vq(m, fn, 1.9, 4.4, 1.1, FH, FH + 1.0, RAIL); sideq(m, fn, 1.9, 0, 1.1, FH, FH + 1.0, -1, RAIL); sideq(m, fn, 4.4, 0, 1.1, FH, FH + 1.0, 1, RAIL)
+    vq(m, fn, 0.1, 1.6, 0.8, FH, FH + 1.0, RAIL); sideq(m, fn, 0.1, 0, 0.8, FH, FH + 1.0, -1, RAIL); sideq(m, fn, 1.6, 0, 0.8, FH, FH + 1.0, 1, RAIL)
+    vq(m, fn, 2.6, 3.4, 0.08, FH, FH + 2.3, DOORC)                # puerta del balcón grande
+    louver(m, fn, 3.6, 4.2, FH + 0.4, FH + 2.0, 0.09)
+    vq(m, fn, 0.6, 1.2, 0.08, FH, FH + 2.1, DOORC); louver(m, fn, 0.3, 0.55, FH + 0.4, FH + 2.0, 0.09)  # balcón estrecho
+    vq(m, fn, 2.5, 3.3, 0.08, 0.12, 2.4, DOORC)                   # puerta de la planta baja
+    louver(m, fn, 3.5, 4.2, 0.9, 2.4, 0.09)
+    sq(m, fn, 1.65, 1.95, 0.7, 1.0, 0, FH - 0.2, CONC)            # columna del porche
+    louver(m, fn, 0.5, 1.3, 0.9, 2.4, 0.09)
+    # ---------- COSTADO (oeste) ----------
+    vq(m, fw, 0, Lw, D, 0.0, 3.0, GRAYD)                          # planta baja gris
+    vq(m, fw, 0.15, 1.0, 0.08, 0.1, 2.5, DOORC)                   # entrada a la escalera
+    vq(m, fw, 1.2, 2.0, 0.08, 4.0, 5.0, RAIL)                     # ventanita alta
+    for r in range(4):                                             # celosía
         for c in range(2):
-            vq(m, fw, 10.2 + c * 0.45, 10.2 + c * 0.45 + 0.28, 0.08, 3.7 + r * 0.42, 3.7 + r * 0.42 + 0.28, RAIL)
-    # --- cara norte ---
-    vq(m, fn, 0, Ln, D, 0.0, 3.0, GRAYD)
-    vq(m, fn, 3.4, 4.6, 0.08, 3.9, 5.0, RAIL)                   # ventanita
-    for r in range(4):
-        for c in range(2):
-            vq(m, fn, 0.8 + c * 0.45, 0.8 + c * 0.45 + 0.28, 0.08, 3.5 + r * 0.45, 3.5 + r * 0.45 + 0.28, RAIL)
-    # --- tinacos en el techo (hacia el sur-este) ---
-    for a, d in ((8.6, -1.4), (9.9, -1.5), (9.2, -3.4)):
+            vq(m, fw, 2.3 + c * 0.45, 2.3 + c * 0.45 + 0.28, 0.08, 3.6 + r * 0.42, 3.6 + r * 0.42 + 0.28, RAIL)
+    # ---------- tinacos en el techo (cerca de la esquina noroeste) ----------
+    for a, d in ((1.2, -1.4), (2.5, -1.5), (1.9, -3.3)):
         px, _, pz = fw.p(a, d, 0)
-        sq(m, Fr((px - 0.5, pz - 0.5), (1, 0), (0, 1)), 0, 1.0, 0, 1.0, h, h + 0.55, GRAYD) if False else None
         m.col = GRAYD
         box(m, px, pz, 1.0, 0.0, 0.55, 0.55, h, h + 0.55)
         cyl(m, px, pz, 0.7, h + 0.55, h + 1.7, TANK)
