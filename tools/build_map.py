@@ -18,6 +18,7 @@ M_LON = 111320.0 * math.cos(math.radians(LAT0))
 SPECIAL_LL = (20.87880, -76.24396)  # edificio con forma y color propios (foto del usuario)
 HOUSE_LL = (20.87854, -76.24390)    # casa de 2 plantas con porche, balcones y tinacos (foto del usuario)
 HOUSE2_LL = (20.87852, -76.24401)   # casa blanca/menta con rejas blancas, balaustrada y tanque azul (foto del usuario)
+HOUSE3_LL = (20.87854, -76.24422)   # casa con balcón de balaustres, pared amarilla de ladrillo y portal enrejado (foto del usuario)
 START_LL = (20.87863, -76.24403)   # (lat, lon) donde aparece el jugador
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "app", "src", "main", "assets")
@@ -175,7 +176,8 @@ def main():
         special = pip(flat_ring, (SPECIAL_LL[1] - LON0) * M_LON, -(SPECIAL_LL[0] - LAT0) * M_LAT)
         house = pip(flat_ring, (HOUSE_LL[1] - LON0) * M_LON, -(HOUSE_LL[0] - LAT0) * M_LAT)
         house2 = pip(flat_ring, (HOUSE2_LL[1] - LON0) * M_LON, -(HOUSE2_LL[0] - LAT0) * M_LAT)
-        mesh.col = CREAM if special else (HOUSE_WALL if house else ((0.95, 0.94, 0.90) if house2 else (1.0, 1.0, 1.0)))
+        house3 = pip(flat_ring, (HOUSE3_LL[1] - LON0) * M_LON, -(HOUSE3_LL[0] - LAT0) * M_LAT)
+        mesh.col = CREAM if special else (HOUSE_WALL if house else ((0.95, 0.94, 0.90) if house2 else ((0.93, 0.90, 0.80) if house3 else (1.0, 1.0, 1.0))))
         edges = []
         for k in range(len(ring)):
             a, b = ring[k], ring[(k + 1) % len(ring)]
@@ -192,6 +194,8 @@ def main():
             special_house(mesh, ring, h)
         elif house2:
             special_house2(mesh, ring, h)
+        elif house3:
+            special_house3(mesh, ring, h)
         elif lv >= 2:
             for a, b, L, nx, nz in edges:                       # cornisas entre plantas y borde del techo
                 for f in range(1, lv + 1):
@@ -411,15 +415,15 @@ def house_frames(ring):
     if nw[0] * (p0[0] - cx) + nw[1] * (p0[1] - cz) < 0: nw = (uw[1], -uw[0])
     return Fr(p0, un, nn), Ln, Fr(p0, uw, nw), Lw
 
-def grille(m, f, a0, a1, y0, y1, d, back):
+def grille(m, f, a0, a1, y0, y1, d, back, bar=WHITE):
     vq(m, f, a0, a1, d, y0, y1, back)
     a = a0 + 0.1
     while a < a1 - 0.05:
-        vq(m, f, a, a + 0.035, d + 0.03, y0, y1, WHITE); a += 0.22
+        vq(m, f, a, a + 0.035, d + 0.03, y0, y1, bar); a += 0.22
     y = y0 + 0.2
     while y < y1 - 0.05:
-        vq(m, f, a0, a1, d + 0.04, y, y + 0.035, WHITE); y += 0.32
-    vq(m, f, a0, a1, d + 0.05, y0, y0 + 0.04, WHITE); vq(m, f, a0, a1, d + 0.05, y1 - 0.04, y1, WHITE)
+        vq(m, f, a0, a1, d + 0.04, y, y + 0.035, bar); y += 0.32
+    vq(m, f, a0, a1, d + 0.05, y0, y0 + 0.04, bar); vq(m, f, a0, a1, d + 0.05, y1 - 0.04, y1, bar)
 
 def celosia(m, f, a0, a1, y0, y1, d=0.07):
     vq(m, f, a0, a1, d, y0, y1, (0.92, 0.92, 0.88))
@@ -468,6 +472,62 @@ def special_house2(m, ring, h):
     for a in (4.0, 4.9):
         qx, _, qz = fn.p(a, -2.6, 0)
         cyl(m, qx, qz, 0.45, h, h + 1.3, BLOCK, 8)
+
+YELLOW = (0.95, 0.82, 0.42); BRICKY = (0.80, 0.66, 0.34); STAIN = (0.47, 0.45, 0.41); BLUEBRICK = (0.60, 0.64, 0.72)
+CREAMG = (0.88, 0.84, 0.74); IRON = (0.10, 0.10, 0.12); IVORY = (0.95, 0.90, 0.78); GBASE = (0.62, 0.63, 0.66)
+
+def special_house3(m, ring, h):
+    """Casa de 2 plantas (foto 3). FRENTE = cara norte, vista de frente desde el norte (el este queda a la izquierda de la foto,
+    el oeste a la derecha). De oeste a este (a crece hacia el este): ala crema con ventana de persianas y ventana de hierro
+    forjado; pilar de ladrillo gris-azul; portal con reja negra y toldo; pilar; balcón con balaustres y pared amarilla de
+    ladrillo con reja y aire acondicionado; pilastra amarilla. Franja gris manchada entre plantas. Techo de concreto."""
+    FH = 2.9
+    m.col = ROOF2; m.flat(ring, h + 0.05, 1.0)
+    fn, Ln, fw, Lw = house_frames(ring)
+    k = Ln / 6.7                                                        # escala por si el ancho cambia
+    A = lambda v: v * k
+    D = 0.05
+    # planta baja
+    vq(m, fn, 0, Ln, D, 0.7, 2.5, CREAMG)
+    vq(m, fn, 0, A(3.2), D + 0.01, 0.0, 0.7, GBASE)                       # base de ladrillo gris (ala oeste)
+    vq(m, fn, 0, A(3.2), D, 2.5, 3.6, STAIN)                              # franja manchada
+    vq(m, fn, A(5.8), Ln, D, 2.5, 3.6, STAIN)
+    # ala oeste (derecha de la foto)
+    louver(m, fn, A(1.22), A(2.52), 3.8, 5.1, 0.09)                      # ventana alta de persianas grises
+    grille(m, fn, A(0.96), A(2.35), 0.6, 1.9, 0.09, (0.25, 0.28, 0.30), IRON)   # ventana de hierro forjado
+    # pilares de ladrillo gris-azul
+    sq(m, fn, A(3.0), A(3.25), 0, 0.15, 0, 2.5, BLUEBRICK)
+    sq(m, fn, A(5.75), A(6.4), 0, 0.15, 0, 2.5, BLUEBRICK)
+    # portal: reja negra, persiana interior, puerta y toldo
+    vq(m, fn, A(3.25), A(5.75), 0.25, 0.1, 2.4, DOORC)
+    louver(m, fn, A(4.96), A(5.7), 1.0, 2.1, 0.27)
+    grille(m, fn, A(3.25), A(5.75), 0.1, 2.4, 0.12, DOORC, IRON)
+    sq(m, fn, A(3.2), A(5.8), 0, 0.8, 2.5, 2.62, (0.55, 0.55, 0.57))      # toldo
+    # losa del balcón
+    sq(m, fn, A(3.1), A(5.9), 0, 0.55, FH - 0.3, FH, STAIN)
+    # balcón: balaustres de marfil sobre fondo oscuro
+    vq(m, fn, A(3.2), A(5.8), 0.55, FH, FH + 0.85, (0.20, 0.18, 0.17))
+    bx = A(3.3)
+    while bx < A(5.7):
+        vq(m, fn, bx, bx + 0.17, 0.57, FH + 0.08, FH + 0.78, IVORY); bx += 0.34
+    vq(m, fn, A(3.2), A(5.8), 0.57, FH + 0.78, FH + 0.9, IVORY); vq(m, fn, A(3.2), A(5.8), 0.57, FH, FH + 0.08, IVORY)
+    sideq(m, fn, A(3.2), 0, 0.57, FH, FH + 0.9, -1, IVORY); sideq(m, fn, A(5.8), 0, 0.57, FH, FH + 0.9, 1, IVORY)
+    # pared amarilla de ladrillo detrás del balcón
+    vq(m, fn, A(3.2), A(5.8), 0.06, FH, h - 0.1, YELLOW)
+    y = FH + 0.2
+    while y < h - 0.2:
+        vq(m, fn, A(3.2), A(5.8), 0.07, y, y + 0.03, BRICKY); y += 0.22
+    grille(m, fn, A(3.92), A(4.75), FH + 1.0, FH + 1.95, 0.09, (0.25, 0.28, 0.30), IRON)   # ventana con hierro forjado
+    louver(m, fn, A(5.26), A(5.85), FH + 1.0, FH + 1.95, 0.09)
+    sq(m, fn, A(3.65), A(4.2), 0.0, 0.32, FH + 2.0, FH + 2.5, (0.92, 0.92, 0.94))    # aire acondicionado
+    vq(m, fn, A(5.8), Ln, 0.06, FH, h - 0.1, YELLOW)                       # pilastra amarilla
+    # alero del techo
+    sq(m, fn, 0, Ln, 0, 0.5, h - 0.05, h + 0.2, (0.62, 0.58, 0.52))
+    # costado oeste: liso (sin foto); franja gris entre plantas para ligarlo con el frente
+    vq(m, fw, 0, Lw, D, 2.5, 3.6, STAIN)
+    # bloque en el techo (esquina noreste, como en la foto)
+    qx, _, qz = fn.p(A(6.35), -0.6, 0)
+    m.col = BLOCK; box(m, qx, qz, 1.0, 0.0, 0.3, 0.3, h, h + 0.55)
 
 def pip(flat, x, z):
     c = False; n = len(flat) // 2; j = n - 1
